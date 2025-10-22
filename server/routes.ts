@@ -156,7 +156,30 @@ Respond with JSON in this format:
         max_completion_tokens: 1000,
       });
 
-      const aiResponse = JSON.parse(completion.choices[0].message.content || "{}");
+      // Debug log to see the raw response structure
+      console.log("OpenAI raw response:", JSON.stringify(completion.choices[0].message, null, 2));
+
+      // GPT-5 with json_object format returns structured data in message.parsed or content array
+      let aiResponse;
+      const responseMessage = completion.choices[0].message;
+      
+      if (responseMessage.parsed) {
+        // Use parsed field if available (GPT-5 structured outputs)
+        aiResponse = responseMessage.parsed;
+      } else if (Array.isArray(responseMessage.content)) {
+        // Content might be an array - join all text parts
+        const textContent = responseMessage.content.map((part: any) => part.text || '').join('');
+        aiResponse = JSON.parse(textContent || "{}");
+      } else {
+        // Fallback to string content
+        aiResponse = JSON.parse(responseMessage.content || "{}");
+      }
+
+      // Ensure we have a message
+      if (!aiResponse.message || aiResponse.message.trim() === "") {
+        console.warn("AI response missing or empty message field. Full response:", aiResponse);
+        aiResponse.message = "I'm sorry, I didn't quite understand that. Could you please rephrase?";
+      }
 
       // Update conversation state
       const updatedState = {
@@ -167,6 +190,12 @@ Respond with JSON in this format:
 
       await storage.updateChatSession(session.id, {
         conversationState: updatedState,
+      });
+
+      console.log("Chat response:", {
+        message: aiResponse.message,
+        nextStep: aiResponse.nextStep,
+        options: aiResponse.options?.length || 0,
       });
 
       res.json({

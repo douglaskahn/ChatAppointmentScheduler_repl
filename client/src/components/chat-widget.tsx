@@ -149,7 +149,8 @@ export function ChatWidget() {
   };
 
   // Extract appointment ID from message if present
-  const extractAppointmentId = (content: string): string | null => {
+  const extractAppointmentId = (content: string | undefined): string | null => {
+    if (!content) return null;
     const match = content.match(/APT-[A-F0-9]{8}/);
     return match ? match[0] : null;
   };
